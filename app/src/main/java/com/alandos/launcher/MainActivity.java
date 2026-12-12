@@ -1,151 +1,51 @@
 package com.alandos.launcher;
 
-import android.app.Activity;
-import android.os.Bundle;
-import android.os.Build;
-import android.content.Intent;
-import android.content.pm.ResolveInfo;
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.content.pm.*;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Typeface;
+import android.graphics.drawable.*;
 import android.provider.Settings;
-import android.view.Gravity;
-import android.view.View;
+import android.view.*;
 import android.widget.*;
-import java.util.List;
+import java.util.*;
 
 public class MainActivity extends Activity {
-
-    LinearLayout root;
-
-    @Override
-    public void onCreate(Bundle state) {
-        super.onCreate(state);
-        showHome();
-    }
-
-    private void createScreen() {
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 24, 24, 24);
-        root.setBackgroundColor(Color.rgb(17, 24, 39));
-        setContentView(root);
-    }
-
-    private void title(String value, int size) {
-        TextView text = new TextView(this);
-        text.setText(value);
-        text.setTextSize(size);
-        text.setTextColor(Color.WHITE);
-        text.setPadding(0, 10, 0, 10);
-        root.addView(text);
-    }
-
-    private void button(String name, View.OnClickListener action) {
-        Button b = new Button(this);
-        b.setText(name);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(17);
-        b.setAllCaps(false);
-
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.rgb(35, 49, 71));
-        bg.setCornerRadius(15);
-        b.setBackground(bg);
-
-        LinearLayout.LayoutParams p =
-            new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(0, 8, 0, 8);
-
-        root.addView(b, p);
-        b.setOnClickListener(action);
-    }
-
-    private void showHome() {
-        createScreen();
-
-        title("ALAND OS 1.0", 18);
-
-        TextClock clock = new TextClock(this);
-        clock.setFormat24Hour("HH:mm");
-        clock.setFormat12Hour("HH:mm");
-        clock.setTextSize(48);
-        clock.setTextColor(Color.WHITE);
-        clock.setGravity(Gravity.CENTER);
-        root.addView(clock);
-
-        title("Willkommen bei AlandOS", 22);
-
-        button("Alle Apps", v -> showApps());
-
-        button("Einstellungen", v ->
-            startActivity(new Intent(Settings.ACTION_SETTINGS)));
-
-        button("WLAN", v ->
-            startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)));
-
-        button("Systeminformationen", v -> showSystem());
-
-        title("Samsung Galaxy Tab 3", 16);
-    }
-
-    private void showApps() {
-        createScreen();
-
-        title("Meine Apps", 28);
-        button("Zurueck", v -> showHome());
-
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-
-        Intent intent = new Intent(Intent.ACTION_MAIN);
-        intent.addCategory(Intent.CATEGORY_LAUNCHER);
-
-        List<ResolveInfo> apps = getPackageManager()
-            .queryIntentActivities(intent, 0);
-
-        for (ResolveInfo app : apps) {
-            Button b = new Button(this);
-            b.setText(app.loadLabel(getPackageManager()));
-            b.setAllCaps(false);
-
-            b.setOnClickListener(v -> {
-                Intent launch = new Intent(Intent.ACTION_MAIN);
-                launch.setClassName(
-                    app.activityInfo.packageName,
-                    app.activityInfo.name
-                );
-                try {
-                    startActivity(launch);
-                } catch (Exception e) {
-                    Toast.makeText(this,
-                        "App konnte nicht starten",
-                        Toast.LENGTH_SHORT).show();
-                }
-            });
-
-            list.addView(b);
-        }
-
-        scroll.addView(list);
-        root.addView(scroll);
-    }
-
-    private void showSystem() {
-        createScreen();
-
-        title("Systeminformationen", 28);
-        title("AlandOS Version: 1.0", 18);
-        title("Hersteller: " + Build.MANUFACTURER, 18);
-        title("Modell: " + Build.MODEL, 18);
-        title("Android: " + Build.VERSION.RELEASE, 18);
-        title("API: " + Build.VERSION.SDK_INT, 18);
-
-        button("Zurueck", v -> showHome());
-    }
-
-    @Override
-    public void onBackPressed() {
-        showHome();
-    }
+    LinearLayout root, body; android.content.SharedPreferences prefs;
+    int white=Color.WHITE, page=0; boolean animate=true;
+    final int[][] themes={{0xff17294d,0xff527ca0},{0xff37204e,0xffa65e91},{0xff103c39,0xff438b78},{0xff111111,0xff343434}};
+    android.os.Handler handler=new android.os.Handler();
+    int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("alandos",0);home();}
+    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);home();}
+    GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+    LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+    TextView label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextColor(white);t.setTextSize(size);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;}
+    void space(LinearLayout l,int n){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
+    void screen(int p,String title){page=p;animate=prefs.getBoolean("animation",true);root=vertical();int[] c=themes[Math.max(0,Math.min(3,prefs.getInt("theme",0)))];root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,c));root.setPadding(dp(14),dp(10),dp(14),dp(10));setContentView(root);if(p!=0){rowButton(root,"‹  Home",v->home());root.addView(label(title,26));}ScrollView sc=new ScrollView(this);sc.setFillViewport(false);body=vertical();sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));if(animate){body.setAlpha(0f);body.animate().alpha(1f).setDuration(160).start();}}
+    void rowButton(LinearLayout l,String text,View.OnClickListener action){TextView b=label(text,16);b.setGravity(Gravity.CENTER);b.setBackground(bg(0x35ffffff,14));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(46));lp.setMargins(0,dp(4),0,dp(4));l.addView(b,lp);b.setOnClickListener(action);}
+    void tile(LinearLayout row,String name,String glyph,int color,Drawable icon,Runnable action){LinearLayout item=vertical();item.setGravity(Gravity.CENTER);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(6),dp(2),dp(6));row.addView(item,lp);if(icon!=null){ImageView im=new ImageView(this);im.setImageDrawable(icon);im.setScaleType(ImageView.ScaleType.FIT_CENTER);item.addView(im,new LinearLayout.LayoutParams(dp(54),dp(54)));}else{TextView t=label(glyph,28);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setBackground(bg(color,15));item.addView(t,new LinearLayout.LayoutParams(dp(54),dp(54)));}TextView n=label(name,12);n.setGravity(Gravity.CENTER);n.setMaxLines(2);item.addView(n,new LinearLayout.LayoutParams(-1,dp(38)));item.setOnClickListener(v->action.run());}
+    LinearLayout row(LinearLayout parent){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.TOP);parent.addView(r,new LinearLayout.LayoutParams(-1,-2));return r;}
+    String battery(){Intent b=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));if(b==null)return "?";int scale=b.getIntExtra("scale",100);return scale>0? (100*b.getIntExtra("level",0)/scale)+" %":"?";}
+    ActivityManager.MemoryInfo memory(){ActivityManager.MemoryInfo m=new ActivityManager.MemoryInfo();((ActivityManager)getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);return m;}
+    String storage(){StatFs s=new StatFs(Environment.getDataDirectory().getPath());return String.format(Locale.GERMANY,"%.1f / %.1f GB frei",s.getAvailableBytes()/1073741824.0,s.getTotalBytes()/1073741824.0);}
+    void home(){screen(0,"");body.addView(label("ALANDOS  2.0",15));LinearLayout widgets=row(body);LinearLayout clock=vertical(), sys=vertical();for(LinearLayout w:new LinearLayout[]{clock,sys}){w.setBackground(bg(0x38ffffff,18));w.setPadding(dp(8),dp(8),dp(8),dp(8));LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(0,-2,1);q.setMargins(dp(3),0,dp(3),0);widgets.addView(w,q);}TextClock time=new TextClock(this);time.setFormat24Hour("HH:mm");time.setFormat12Hour("HH:mm");time.setTextSize(32);time.setTextColor(white);clock.addView(time);TextClock date=new TextClock(this);date.setFormat24Hour("EEE, dd. MMM");date.setFormat12Hour("EEE, dd. MMM");date.setTextColor(white);clock.addView(date);sys.addView(label("AKKU  "+battery(),18));sys.addView(label("RAM frei: "+memory().availMem/1048576+" MB",13));sys.setOnClickListener(v->system());space(body,12);
+    LinearLayout r=row(body);tile(r,"Alle Apps","▦",0xff426be0,null,()->apps());tile(r,"Notizen","✎",0xffd5a12b,null,()->notes());tile(r,"Rechner","+",0xffe98a2b,null,()->calculator());tile(r,"Spiele","★",0xff8553c6,null,()->games());
+    r=row(body);tile(r,"System","i",0xff314766,null,()->system());tile(r,"Design","◈",0xff269c9b,null,()->design());tile(r,"Kamera","◉",0xff697687,null,()->external(new Intent("android.media.action.IMAGE_CAPTURE")));tile(r,"Galerie","▧",0xffca5687,null,()->external(new Intent(Intent.ACTION_VIEW).setType("image/*")));
+    r=row(body);tile(r,"Dateien","▣",0xff398add,null,()->external(new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)));tile(r,"Kalender","13",0xffdb5555,null,()->external(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)));tile(r,"Musik","♫",0xffdf466b,null,()->external(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)));tile(r,"AlandOS","⚙",0xff778398,null,()->settings());
+    LinearLayout dock=row(root);dock.setBackground(bg(0x40ffffff,22));tile(dock,"Browser","◎",0xff347deb,null,()->external(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://example.com"))));tile(dock,"Apps","▦",0xff596c9b,null,()->apps());tile(dock,"WLAN","≋",0xff378fc8,null,()->external(new Intent(Settings.ACTION_WIFI_SETTINGS)));tile(dock,"Android","⚙",0xff7c8794,null,()->external(new Intent(Settings.ACTION_SETTINGS)));}
+    void external(Intent i){try{startActivity(i);}catch(Exception e){Toast.makeText(this,"Keine passende App vorhanden",Toast.LENGTH_SHORT).show();}}
+    void apps(){screen(1,"Alle Apps");EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Apps suchen");search.setTextColor(white);search.setHintTextColor(0xffcccccc);body.addView(search);LinearLayout results=vertical();body.addView(results);Intent i=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);List<ResolveInfo> list=getPackageManager().queryIntentActivities(i,0);Collections.sort(list,new ResolveInfo.DisplayNameComparator(getPackageManager()));Runnable refresh=()->{results.removeAllViews();LinearLayout r=null;int n=0;for(ResolveInfo a:list){String name=a.loadLabel(getPackageManager()).toString();if(!name.toLowerCase(Locale.ROOT).contains(search.getText().toString().toLowerCase(Locale.ROOT)))continue;if(n++%4==0)r=row(results);tile(r,name,"?",0xff456789,a.loadIcon(getPackageManager()),()->external(new Intent(Intent.ACTION_MAIN).setClassName(a.activityInfo.packageName,a.activityInfo.name)));}if(r!=null)while(r.getChildCount()<4)r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));};search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(android.text.Editable e){}});refresh.run();}
+    void notes(){screen(2,"Notizen");EditText e=new EditText(this);e.setGravity(Gravity.TOP);e.setTextColor(white);e.setHintTextColor(0xffcccccc);e.setHint("Deine Notizen …");e.setMinLines(8);e.setText(prefs.getString("note",""));body.addView(e);e.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){prefs.edit().putString("note",s.toString()).apply();}public void afterTextChanged(android.text.Editable x){}});body.addView(label("Wird automatisch lokal gespeichert.",13));}
+    void calculator(){screen(3,"Taschenrechner");EditText a=new EditText(this),b=new EditText(this);for(EditText e:new EditText[]{a,b}){e.setInputType(8194|4096);e.setTextColor(white);e.setHintTextColor(0xffcccccc);body.addView(e);}a.setHint("Erste Zahl");b.setHint("Zweite Zahl");TextView result=label("Ergebnis: –",25);body.addView(result);for(String op:new String[]{"+","−","×","÷"})rowButton(body,op,v->{try{double x=Double.parseDouble(a.getText().toString().replace(',','.')),y=Double.parseDouble(b.getText().toString().replace(',','.'));if(op.equals("÷")&&y==0){result.setText("Division durch null nicht möglich");return;}double z=op.equals("+")?x+y:op.equals("−")?x-y:op.equals("×")?x*y:x/y;result.setText("Ergebnis: "+z);}catch(Exception ex){result.setText("Bitte zwei Zahlen eingeben");}});}
+    void system(){screen(4,"Systeminformationen");ActivityManager.MemoryInfo m=memory();for(String s:new String[]{"AlandOS 2.0","Modell: "+Build.MODEL,"Android: "+Build.VERSION.RELEASE,"API: "+Build.VERSION.SDK_INT,"Akku: "+battery(),"RAM frei: "+m.availMem/1048576+" / "+m.totalMem/1048576+" MB","Datenspeicher: "+storage(),"CPU-Kerne (verfügbar): "+Runtime.getRuntime().availableProcessors()})body.addView(label(s,18));rowButton(body,"Aktualisieren",v->system());}
+    void design(){screen(5,"Hintergrund");String[] names={"Ocean Blue","Purple Sunset","Forest Green","Midnight"};for(int i=0;i<names.length;i++){final int k=i;TextView t=label(names[i],20);t.setGravity(Gravity.CENTER);t.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,themes[i]));body.addView(t,new LinearLayout.LayoutParams(-1,dp(65)));space(body,8);t.setOnClickListener(v->{prefs.edit().putInt("theme",k).apply();home();});}}
+    void settings(){screen(6,"AlandOS Einstellungen");Switch sw=new Switch(this);sw.setText("Animationen");sw.setTextColor(white);sw.setChecked(prefs.getBoolean("animation",true));body.addView(sw);sw.setOnCheckedChangeListener((b,c)->prefs.edit().putBoolean("animation",c).apply());rowButton(body,"Hintergrund ändern",v->design());rowButton(body,"Systeminformationen",v->system());rowButton(body,"Android-Einstellungen",v->external(new Intent(Settings.ACTION_SETTINGS)));body.addView(label("AlandOS 2.0 • Android 4.4+",14));}
+    void games(){screen(7,"Offline-Spiele");rowButton(body,"Tap Challenge",v->tapGame());rowButton(body,"Zahlenraten",v->guess());}
+    void tapGame(){screen(8,"Tap Challenge");TextView score=label("0 Punkte",30);body.addView(score);final int[] count={0};final long[] end={0};rowButton(body,"Start – 10 Sekunden",v->{count[0]=0;end[0]=SystemClock.elapsedRealtime()+10000;score.setText("0 Punkte");handler.postDelayed(()->{if(page==8&&SystemClock.elapsedRealtime()>=end[0]){score.setText("Fertig: "+count[0]+" Punkte");}},10000);});rowButton(body,"TIPP MICH!",v->{if(SystemClock.elapsedRealtime()<end[0])score.setText(++count[0]+" Punkte");});}
+    void guess(){screen(9,"Zahlenraten");final int target=new Random().nextInt(100)+1;body.addView(label("Errate eine Zahl zwischen 1 und 100",18));EditText e=new EditText(this);e.setInputType(2);e.setTextColor(white);body.addView(e);TextView hint=label("",20);body.addView(hint);rowButton(body,"Raten",v->{try{int n=Integer.parseInt(e.getText().toString());hint.setText(n==target?"Richtig!":n<target?"Höher!":"Niedriger!");}catch(Exception x){hint.setText("Bitte Zahl eingeben");}});rowButton(body,"Neues Spiel",v->guess());}
+    @Override public void onBackPressed(){if(page==8||page==9)games();else home();}
+    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);super.onDestroy();}
 }
